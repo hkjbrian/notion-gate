@@ -33,6 +33,14 @@ describe('findProjectFile (real temp fs)', () => {
     expect(findProjectFile(deep, { platform: process.platform, home, fs: realFs })).toBe(path.join(repo, PROJECT_FILE));
   });
 
+  it.skipIf(process.platform === 'win32')('stops at home even when home is given as a symlink', () => {
+    const { home, deep } = setup();
+    fs.writeFileSync(path.join(home, PROJECT_FILE), '{}');
+    const link = path.join(tmpDir(), 'home-link');
+    fs.symlinkSync(home, link);
+    expect(findProjectFile(deep, { platform: process.platform, home: link, fs: realFs })).toBeUndefined();
+  });
+
   it('only the first file (no merge): nested file wins', () => {
     const { home, repo, deep } = setup();
     fs.writeFileSync(path.join(repo, PROJECT_FILE), '{}');

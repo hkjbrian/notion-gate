@@ -40,7 +40,13 @@ export function findProjectFile(
   } catch {
     dir = p.resolve(start);
   }
-  const homeKey = normalizeKey(opts.home, opts.platform);
+  let home = opts.home;
+  try {
+    home = opts.fs.realpath(opts.home);
+  } catch {
+    // 홈을 풀 수 없으면 받은 값 그대로 비교한다
+  }
+  const homeKey = normalizeKey(home, opts.platform);
   for (;;) {
     const key = normalizeKey(dir, opts.platform);
     const parent = p.dirname(dir);

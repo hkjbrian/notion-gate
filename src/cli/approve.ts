@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { sha256, withApproval } from '../policy/approval.js';
 import { loadUserConfig, saveUserConfig } from '../policy/config.js';
 import { findProjectFile, type FsProbe } from '../policy/detect.js';
@@ -18,7 +19,9 @@ export async function approveCmd(target: string, io: CliIO, d: ApproveDeps): Pro
     io.err('approve는 터미널(TTY)에서 사람이 직접 실행한다.');
     return 2;
   }
-  const file = target.endsWith('.notion-gate.json') ? target : findProjectFile(target, { platform: d.platform, home: d.home, fs: d.fs });
+  const found = target.endsWith('.notion-gate.json') ? target : findProjectFile(target, { platform: d.platform, home: d.home, fs: d.fs });
+  // 서버는 realpath로 푼 디렉터리 기준의 경로로 승인을 찾는다. 상대 경로나 링크를 그대로 저장하면 승인이 적용되지 않는다.
+  const file = found && d.fs.exists(found) ? path.join(d.fs.realpath(path.dirname(path.resolve(found))), path.basename(found)) : found;
   if (!file || !d.fs.exists(file)) {
     io.err(`${target}에서 .notion-gate.json을 찾지 못했다(.git·홈·루트에서 멈춤).`);
     return 1;

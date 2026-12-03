@@ -147,6 +147,12 @@ describe('approve', () => {
     expect(Object.keys(cfg.approvals)).toEqual([normalizeKey(file, process.platform)]);
   });
 
+  it('stores the same absolute key when given a relative file path', async () => {
+    const { file, deps } = mk();
+    expect(await approveCmd(path.relative(process.cwd(), file), io({ answers: ['y'] }), deps)).toBe(0);
+    expect(Object.keys(loadUserConfig(deps.configDir).approvals)).toEqual([normalizeKey(file, process.platform)]);
+  });
+
   it('does nothing on N', async () => {
     const { proj, deps } = mk();
     expect(await approveCmd(proj, io({ answers: [''] }), deps)).toBe(1);
