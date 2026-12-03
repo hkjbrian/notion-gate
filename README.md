@@ -39,11 +39,16 @@ Claude Code(또는 다른 MCP 클라이언트)가 **프로젝트 폴더마다 �
 
 Node.js 20 이상(개발·테스트는 22 이상).
 
+> **아직 npm에 게시하지 않았다.** npm의 `notion-gate`라는 패키지를 설치하거나 `npx`로 실행하지 마라. 이 저장소와 무관한 코드가 토큰이 있는 환경에서 실행될 수 있다. 지금은 소스에서 빌드해 쓴다.
+
 ```sh
-npm install -g notion-gate@0.1.0   # 버전을 고정한다
+git clone https://github.com/hkjbrian/notion-gate.git
+cd notion-gate
+npm ci && npm run build
+npm link   # 로컬 빌드를 notion-gate 명령으로 연결한다(레지스트리를 쓰지 않는다)
 ```
 
-`npx -y notion-gate`처럼 **버전 없이** 실행하지 않는다. 실행할 때마다 그 시점의 최신 코드를 받아 토큰이 있는 프로세스에서 실행하게 된다.
+npm에 게시한 뒤에도 `npx -y notion-gate`처럼 **버전 없이** 실행하지 않는다. 실행할 때마다 그 시점의 최신 코드를 받아 토큰이 있는 프로세스에서 실행하게 된다.
 
 ## 4. 통합 만들기와 페이지 연결
 
