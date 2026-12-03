@@ -82,6 +82,31 @@ export function simplifyProperties(props: unknown): Record<string, Simple> {
   return out;
 }
 
+export interface PropertySummary {
+  type: string;
+  options?: string[];
+  data_source_id?: string;
+}
+
+const OPTIONS_MAX = 100;
+
+/** data source의 속성 정의를 필터·정렬·생성에 필요한 만큼(이름, 타입, 선택지, 관계 대상)으로 줄인다. */
+export function summarizeSchema(props: unknown): Record<string, PropertySummary> {
+  return Object.fromEntries(
+    Object.entries((props ?? {}) as Record<string, Json>).map(([name, p]) => {
+      const type = String(p?.type ?? 'unknown');
+      const out: PropertySummary = { type };
+      const options = p?.[type]?.options;
+      if (Array.isArray(options)) {
+        out.options = options.slice(0, OPTIONS_MAX).map((o: Json) => String(o?.name ?? ''));
+        if (options.length > OPTIONS_MAX) out.options.push(`…외 ${options.length - OPTIONS_MAX}개`);
+      }
+      if (type === 'relation' && typeof p.relation?.data_source_id === 'string') out.data_source_id = p.relation.data_source_id;
+      return [name, out];
+    }),
+  );
+}
+
 /** 코드포인트 경계를 지키며 max 문자 단위로 자른다. */
 export function splitText(s: string, max = RICH_TEXT_MAX): string[] {
   if (s.length <= max) return [s];

@@ -4,6 +4,14 @@
   "description": "Local stdio MCP server that gives Claude Code per-project, per-workspace, permission-capped access to Notion via internal integration tokens.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hkjbrian/notion-gate.git"
+  },
+  "homepage": "https://github.com/hkjbrian/notion-gate#readme",
+  "bugs": {
+    "url": "https://github.com/hkjbrian/notion-gate/issues"
+  },
   "bin": {
     "notion-gate": "dist/bin.js"
   },

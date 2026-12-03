@@ -19,3 +19,19 @@
 | 11 | 쓰기 몇 번 후 `notion-gate whoami --verify-audit` / 로그 한 줄을 손으로 고친 뒤 다시 | 처음엔 "정상", 고친 뒤엔 그 줄 번호로 "깨짐" | — |
 | 12 | 리눅스(데스크톱 세션 없는 서버)에서 `setup` | 키링 오류가 Secret Service 안내와 환경변수 대안으로 바뀌어 나온다 | spike ⑪ |
 | 13 | 429 유도(짧은 시간에 search 수십 번) | GET/search는 Retry-After만큼 기다린 뒤 성공, 쓰기는 `RATE_LIMITED`로 즉시 끝남 | spike ⑦ |
+
+## 확인 기록
+
+### 2026-12-03 · macOS · 읽기 전용 토큰
+
+서버를 MCP 클라이언트 스크립트로 직접 띄워 확인했다(Claude Code 세션을 거치지 않음).
+
+| 항목 | 결과 |
+|---|---|
+| `setup` | `/users/me`에서 workspace_id·이름을 받았다(1번의 읽기 전용 부분) |
+| `search`, `fetch_page`(일반 페이지), `query_data_source` | 성공. `/markdown?markdown_version=v2`가 받아들여졌다(3번의 일부) |
+| `query_data_source` 속성 구조 | 행이 없는 data source에서도 속성 이름·타입을 받았다. 없는 속성 필터는 `NOTION_400_validation_error`와 실제 속성 목록 |
+| `CLAUDE_PROJECT_DIR` 감지 | 환경변수를 직접 넣어 확인. **Claude Code 세션 안에서의 `whoami`(10번)는 아직** |
+
+미확인: 2, 4~9, 11~13번과 1·3·10번의 나머지.
+

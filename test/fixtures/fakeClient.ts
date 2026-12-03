@@ -16,6 +16,7 @@ export class FakeClient implements NotionClient {
   dataSources = new Map<string, Json>();
   markdown = new Map<string, Json | GateError>();
   failAppendAt?: number; // n번째(1부터) append 호출을 실패시킨다
+  queryError?: GateError;
   appendCount = 0;
 
   private rec(m: string, ...args: unknown[]) {
@@ -62,6 +63,7 @@ export class FakeClient implements NotionClient {
   }
   async queryDataSource(id: string, body: Json) {
     this.rec('queryDataSource', id, body);
+    if (this.queryError) throw this.queryError;
     return { results: [], has_more: false, next_cursor: null };
   }
   async createPage(body: Json) {

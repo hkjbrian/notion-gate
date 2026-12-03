@@ -171,7 +171,7 @@ export class HttpNotionClient implements NotionClient {
 
   async me(): Promise<Me> {
     const r = await this.request('GET', '/v1/users/me');
-    // 경로는 문서 스키마 기준(bot.workspace_id, bot.workspace_name, bot.owner.type). 실호출로는 확인 못 함 — docs/spike.md ②.
+    // bot.workspace_id, bot.workspace_name은 실호출로 확인했다(2026-12-03) — docs/manual-checklist.md.
     return {
       botId: String(r.id ?? ''),
       workspaceId: typeof r.bot?.workspace_id === 'string' ? r.bot.workspace_id : undefined,
@@ -186,7 +186,7 @@ export class HttpNotionClient implements NotionClient {
     return this.request('GET', `/v1/pages/${encodeURIComponent(id)}`);
   }
   getPageMarkdown(id: string) {
-    // markdown_version=v2를 명시한다. 2026-03-11에서 v2 명시 요청 가능 여부는 문서 enum으로만 확인 — 실호출 확인 못 함.
+    // markdown_version=v2를 명시한다. 2026-03-11에서 이 요청이 받아들여지는 것을 실호출로 확인했다(2026-12-03).
     return this.request('GET', `/v1/pages/${encodeURIComponent(id)}/markdown`, { query: { markdown_version: 'v2' } });
   }
   getBlockChildren(id: string, cursor?: string) {

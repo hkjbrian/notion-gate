@@ -98,6 +98,6 @@ darwin x64·arm64, win32 x64·ia32·arm64(msvc), linux x64·arm64(gnu/musl), lin
 
 ## 기타 확인 못 함
 
-- Claude Code가 stdio MCP 서버에 `CLAUDE_PROJECT_DIR`을 넘기는지 — 확인 못 함. 그래서 감지 순서가 `CLAUDE_PROJECT_DIR` → roots → cwd.
+- (2026-12-03 해소) Claude Code는 stdio MCP 서버에 `CLAUDE_PROJECT_DIR`을 넘긴다 — https://code.claude.com/docs/en/mcp. 감지 순서 `CLAUDE_PROJECT_DIR` → roots → cwd는 그대로 둔다.
 - Claude Code가 MCP `roots` capability를 광고하는지 — 확인 못 함. 광고하지 않으면 roots 단계를 건너뛴다.
 - 개발 도구 엔진 요구: vitest 5.1.2 `^22.12 || ^24 || >=26`, undici 8.14 `>=22.19`. 런타임 의존성(SDK `>=18`, keyring, zod)은 Node 20에서 동작해야 하지만 **테스트는 Node 22+에서만 돈다**. CI는 테스트를 22·24에서, Node 20은 빌드 산출물 스모크만.
