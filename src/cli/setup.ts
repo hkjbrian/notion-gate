@@ -1,7 +1,7 @@
-import type { NotionClient } from '../notion/client.js';
+import type { Me, NotionClient } from '../notion/client.js';
 import { loadUserConfig, saveUserConfig } from '../policy/config.js';
-import { AliasSchema, compactId, PERMS, permRank, type DeclaredCap, type Perm } from '../policy/schema.js';
-import { SecretStore, type KeyringFactory } from '../secrets/store.js';
+import { AliasSchema, compactId, PERMS, permRank, type DeclaredCap, type Perm, type UserConfig } from '../policy/schema.js';
+import { SecretStore, type KeyringFactory, type TokenSource } from '../secrets/store.js';
 import { confirm, type CliIO } from './io.js';
 
 export interface SetupDeps {
@@ -10,6 +10,38 @@ export interface SetupDeps {
   platform: string;
   keyring?: KeyringFactory;
   makeClient(token: string): NotionClient;
+}
+
+export function makeSecretStore(cfg: UserConfig, d: SetupDeps, io: CliIO): SecretStore {
+  return new SecretStore({
+    configDir: d.configDir,
+    env: d.env,
+    platform: d.platform,
+    allowFileSecrets: cfg.allow_file_secrets === true,
+    keyring: d.keyring,
+    warn: (m) => io.err(`경고: ${m}`),
+  });
+}
+
+/** 확인이 끝난 토큰을 저장하고 별칭을 사용자 설정에 기록한다. */
+export function storeWorkspace(
+  alias: string,
+  token: string,
+  me: Me & { workspaceId: string },
+  perms: { max: Perm; cap: DeclaredCap },
+  d: SetupDeps,
+  io: CliIO,
+): TokenSource {
+  const cfg = loadUserConfig(d.configDir);
+  const where = makeSecretStore(cfg, d, io).set(alias, token);
+  cfg.workspaces[alias] = {
+    workspace_id: me.workspaceId,
+    workspace_name: me.workspaceName,
+    max_permission: perms.max,
+    declared_capability: perms.cap,
+  };
+  saveUserConfig(d.configDir, cfg);
+  return where;
 }
 
 export async function setupCmd(alias: string | undefined, flags: Record<string, string | true>, io: CliIO, d: SetupDeps): Promise<number> {
@@ -53,22 +85,7 @@ export async function setupCmd(alias: string | undefined, flags: Record<string, 
     const ok = await confirm(io, `"${a.data}"는 지금 다른 워크스페이스(${prev.workspace_id})를 가리킨다. 바꿀까?`);
     if (!ok) return (io.err('취소했다.'), 1);
   }
-  const store = new SecretStore({
-    configDir: d.configDir,
-    env: d.env,
-    platform: d.platform,
-    allowFileSecrets: cfg.allow_file_secrets === true,
-    keyring: d.keyring,
-    warn: (m) => io.err(`경고: ${m}`),
-  });
-  const where = store.set(a.data, token);
-  cfg.workspaces[a.data] = {
-    workspace_id: me.workspaceId,
-    workspace_name: me.workspaceName,
-    max_permission: max,
-    declared_capability: cap,
-  };
-  saveUserConfig(d.configDir, cfg);
+  const where = storeWorkspace(a.data, token, { ...me, workspaceId: me.workspaceId }, { max, cap }, d, io);
   io.out(`저장했다: 토큰 → ${where === 'keyring' ? 'OS 키링' : '파일 폴백'}, 설정 → ${d.configDir}`);
   return 0;
 }

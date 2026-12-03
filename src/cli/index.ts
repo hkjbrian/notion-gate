@@ -1,4 +1,6 @@
+import fs from 'node:fs';
 import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { HttpNotionClient } from '../notion/client.js';
 import { resolveNow, resolvePaths, nodeFs } from '../runtime.js';
 import { loadKeyring } from '../secrets/store.js';
@@ -7,14 +9,17 @@ import path from 'node:path';
 import { VERSION } from '../version.js';
 import { approveCmd } from './approve.js';
 import { parseArgs } from './args.js';
+import { initCmd } from './init.js';
 import { detectOs, installCommands, type TargetOs } from './install_mcp.js';
 import { realIO, type CliIO } from './io.js';
+import { realClaudeCli, stableNodePath } from './register.js';
 import { setupCmd } from './setup.js';
 import { whoamiCmd } from './whoami.js';
 
 export const HELP = `notion-gate ${VERSION}
 사용법:
   notion-gate                 MCP 서버(stdio)로 실행 (= notion-gate serve)
+  notion-gate init            처음 설정: 토큰 저장 → 접근 확인 → Claude Code 등록
   notion-gate setup <별칭> [--max read|write|trash] [--cap read|read_write]
   notion-gate whoami [--json] [--verify-audit]
   notion-gate approve [경로]
@@ -26,6 +31,21 @@ export async function runCli(argv: string[], io: CliIO = realIO(), env = process
   const paths = resolvePaths(env);
   try {
     switch (cmd) {
+      case 'init': {
+        const keyring = await loadKeyring(env);
+        return await initCmd(io, {
+          configDir: paths.config,
+          env,
+          platform: process.platform,
+          keyring,
+          makeClient: (token) => new HttpNotionClient({ token }),
+          home: os.homedir(),
+          cwd: process.cwd(),
+          fs: { ...nodeFs, createFile: (p, content) => fs.writeFileSync(p, content, { flag: 'wx' }) },
+          claude: realClaudeCli(),
+          self: { nodePath: stableNodePath(process.execPath, (p) => fs.realpathSync(p)), binPath: fileURLToPath(new URL('../bin.js', import.meta.url)), version: VERSION },
+        });
+      }
       case 'setup': {
         const p = parseArgs(rest);
         const keyring = await loadKeyring(env);

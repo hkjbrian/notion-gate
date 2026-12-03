@@ -2,8 +2,26 @@
 
 Claude Code(또는 다른 MCP 클라이언트)가 **프로젝트 폴더마다 정해진 Notion 워크스페이스에, 정해진 권한까지만** 접근하게 하는 로컬 stdio MCP 서버.
 
-> 상태: v0.1.0. 읽기 도구(`search`·`fetch_page`·`query_data_source`)는 macOS에서 실제 Notion API로 확인했다. **쓰기 도구와 윈도우·리눅스 실환경은 목 서버·CI 테스트만 거쳤다.** 남은 항목은 [수동 검증 체크리스트](docs/manual-checklist.md).
+> 상태: v0.2.0. 읽기 도구(`search`·`fetch_page`·`query_data_source`)는 macOS에서 실제 Notion API로 확인했다. **`init`의 대화형 전체 흐름, 쓰기 도구, 윈도우·리눅스 실환경은 목 서버·CI 테스트만 거쳤다.** 남은 항목은 [수동 검증 체크리스트](docs/manual-checklist.md).
 > Notion Labs와 관계없는 비공식 프로젝트다.
+
+## 빠른 시작
+
+Node.js 20 이상. 노션에서 먼저 [connection을 만들고 읽게 할 페이지에 연결](#4-통합-만들기와-페이지-연결)한 뒤, 프로젝트 폴더의 터미널에서 실행한다.
+
+```sh
+npx -y notion-gate@0.2.0 init
+```
+
+`init`은 차례로 다음을 한다.
+
+1. `.notion-gate.json`이 있으면 그 파일의 기본 별칭을 설정한다(다른 별칭은 `y/N`으로 묻는다). 없으면 별칭을 묻는다.
+2. 토큰을 숨김 입력으로 받아 확인하고 **읽기 전용 상한**으로 OS 키링에 저장한다. 프로젝트 파일과 워크스페이스가 다르면 저장하지 않는다.
+3. 읽을 수 있는 페이지가 있는지 확인한다.
+4. 프로젝트 파일이 없었으면 읽기 전용 파일을 만들지 묻는다(커밋하면 팀원은 같은 설정을 쓴다).
+5. Claude Code 등록 명령을 보여 주고 `y`일 때만 실행한다. `claude` 명령이 없으면 출력만 한다.
+
+끝나면 그 폴더에서 Claude Code 새 세션을 열고 `notion-gate whoami`를 요청해 확인한다. 쓰기 권한은 `init`이 주지 않는다([setup](#5-setup)과 [approve](#6-사용자-설정-프로젝트-notion-gatejson-approve)).
 
 ## 목차
 
@@ -40,7 +58,7 @@ Claude Code(또는 다른 MCP 클라이언트)가 **프로젝트 폴더마다 �
 Node.js 20 이상.
 
 ```sh
-npm install -g notion-gate@0.1.0
+npm install -g notion-gate@0.2.0
 notion-gate --version
 ```
 
@@ -106,10 +124,11 @@ notion-gate setup team-rw --max write --cap read_write  # 상한이 read보다 �
 
 ```sh
 notion-gate install-mcp            # 현재 OS용 명령을 출력만 한다
-notion-gate install-mcp --os windows --version 0.1.0
+notion-gate install-mcp --os windows --version 0.2.0
 ```
 
-기본 형태는 `claude mcp add --scope user notion-gate -- notion-gate`다. 출력된 명령을 직접 실행한다. notion-gate는 Claude Code 설정을 건드리지 않는다.
+기본 형태는 `claude mcp add --scope user notion-gate -- notion-gate`다. 출력된 명령을 직접 실행한다. notion-gate가 Claude Code 설정을 바꾸는 경우는 하나뿐이다: `init`이 등록 명령을 보여 주고 사용자가 `y`로 답했을 때. 이미 등록돼 있으면 `init`도 건드리지 않는다.
+`init`이 등록하는 명령은 실행 방식에 따라 다르다. `npx`로 실행했으면 버전을 고정한 `npx -y notion-gate@<버전>`(윈도우는 `cmd /c`를 앞에 붙임), 전역 설치나 소스 빌드면 `<node 경로> <dist/bin.js 경로>`(Homebrew의 node는 업그레이드해도 남는 `opt` 링크 경로를 쓴다).
 윈도우에서 `cmd /c` 래퍼가 필요한지는 확인하지 못했다([docs/spike.md](docs/spike.md) ⑨).
 
 ## 8. 도구와 권한 매트릭스

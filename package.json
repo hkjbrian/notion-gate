@@ -1,6 +1,6 @@
 {
   "name": "notion-gate",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local stdio MCP server that gives Claude Code per-project, per-workspace, permission-capped access to Notion via internal integration tokens.",
   "type": "module",
   "license": "MIT",
