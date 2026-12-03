@@ -1,10 +1,20 @@
 import { z } from 'zod';
 import { GateError, textResult } from '../errors.js';
 import { parseNotionId } from '../notion/ids.js';
-import { pageTitle, simplifyProperties } from '../notion/render.js';
+import { pageTitle, simplifyProperties, summarizeSchema, type PropertySummary } from '../notion/render.js';
 import { wrapUntrusted } from '../util/wrap.js';
+import type { NotionClient } from '../notion/client.js';
 import { json, workspaceArg } from './common.js';
 import type { ToolDef } from './gate.js';
+
+/** 속성 구조는 보조 정보다. 읽지 못해도 조회 자체의 성공·실패를 바꾸지 않는다. */
+async function readSchema(client: NotionClient, dsId: string): Promise<Record<string, PropertySummary> | undefined> {
+  try {
+    return summarizeSchema((await client.retrieveDataSource(dsId)).properties);
+  } catch {
+    return undefined;
+  }
+}
 
 const shape = {
   workspace: workspaceArg,
@@ -19,7 +29,8 @@ export const queryDataSourceTool: ToolDef<typeof shape> = {
   name: 'query_data_source',
   title: 'Notion 데이터 소스 조회',
   description:
-    'data source(데이터베이스 안의 표)를 필터·정렬로 조회한다. database ID를 주면 data source가 하나일 때 그것을 쓰고, 여러 개면 목록을 알려 준다.',
+    'data source(데이터베이스 안의 표)를 필터·정렬로 조회한다. database ID를 주면 data source가 하나일 때 그것을 쓰고, 여러 개면 목록을 알려 준다. ' +
+    '첫 페이지 결과에는 속성 구조(schema: 이름·타입·선택지)가 함께 온다. 속성 이름을 모르면 filter·sorts 없이 먼저 호출한다.',
   inputSchema: shape,
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   need: 'read',
@@ -46,14 +57,25 @@ export const queryDataSourceTool: ToolDef<typeof shape> = {
     if (args.filter) body.filter = args.filter;
     if (args.sorts) body.sorts = args.sorts;
     if (args.cursor) body.start_cursor = args.cursor;
-    const r = await c.client.queryDataSource(dsId, body);
+    let r;
+    try {
+      r = await c.client.queryDataSource(dsId, body);
+    } catch (e) {
+      if (!(e instanceof GateError && e.code === 'NOTION_400_validation_error')) throw e;
+      const schema = await readSchema(c.client, dsId);
+      if (!schema) throw e;
+      // 속성 이름도 Notion에서 온 데이터라 구분자 안에 둔다.
+      const listed = wrapUntrusted(json(schema), { workspace: c.alias, data_source: dsId });
+      throw new GateError(e.code, `${e.message}\n이 data source의 실제 속성:\n${listed}`, e.details);
+    }
+    const schema = args.cursor ? undefined : await readSchema(c.client, dsId);
     const results = ((r.results ?? []) as Record<string, any>[]).map((p) => ({
       id: p.id,
       title: pageTitle(p),
       url: p.url,
       properties: simplifyProperties(p.properties),
     }));
-    const out = { workspace: c.alias, data_source_id: dsId, results, has_more: Boolean(r.has_more), next_cursor: r.next_cursor ?? null };
+    const out = { workspace: c.alias, data_source_id: dsId, schema, results, has_more: Boolean(r.has_more), next_cursor: r.next_cursor ?? null };
     return textResult(wrapUntrusted(json(out), { workspace: c.alias, data_source: dsId }));
   },
 };

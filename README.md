@@ -2,7 +2,7 @@
 
 Claude Code(또는 다른 MCP 클라이언트)가 **프로젝트 폴더마다 정해진 Notion 워크스페이스에, 정해진 권한까지만** 접근하게 하는 로컬 stdio MCP 서버.
 
-> 상태: v0.1.0. 목 서버로만 테스트했다. 실제 Notion API 동작은 [수동 검증 체크리스트](docs/manual-checklist.md)로 확인해야 한다.
+> 상태: v0.1.0. 읽기 도구(`search`·`fetch_page`·`query_data_source`)는 macOS에서 실제 Notion API로 확인했다. **쓰기 도구와 윈도우·리눅스 실환경은 목 서버·CI 테스트만 거쳤다.** 남은 항목은 [수동 검증 체크리스트](docs/manual-checklist.md).
 > Notion Labs와 관계없는 비공식 프로젝트다.
 
 ## 목차
@@ -37,24 +37,35 @@ Claude Code(또는 다른 MCP 클라이언트)가 **프로젝트 폴더마다 �
 
 ## 3. 설치
 
-Node.js 20 이상(개발·테스트는 22 이상).
+Node.js 20 이상.
 
-> **아직 npm에 게시하지 않았다.** npm의 `notion-gate`라는 패키지를 설치하거나 `npx`로 실행하지 마라. 이 저장소와 무관한 코드가 토큰이 있는 환경에서 실행될 수 있다. 지금은 소스에서 빌드해 쓴다.
+```sh
+npm install -g notion-gate@0.1.0
+notion-gate --version
+```
+
+**버전을 고정해 설치한다.** `npx -y notion-gate`처럼 버전 없이 실행하지 않는다. 실행할 때마다 그 시점의 최신 코드를 받아 토큰이 있는 프로세스에서 실행하게 된다.
+
+소스에서 빌드해 쓰려면(개발·테스트는 Node 22 이상):
 
 ```sh
 git clone https://github.com/hkjbrian/notion-gate.git
 cd notion-gate
-npm ci && npm run build
+npm ci
+npm run build
 npm link   # 로컬 빌드를 notion-gate 명령으로 연결한다(레지스트리를 쓰지 않는다)
 ```
 
-npm에 게시한 뒤에도 `npx -y notion-gate`처럼 **버전 없이** 실행하지 않는다. 실행할 때마다 그 시점의 최신 코드를 받아 토큰이 있는 프로세스에서 실행하게 된다.
-
 ## 4. 통합 만들기와 페이지 연결
 
-1. Notion → Settings → Connections(통합) → 새 **내부 통합**을 만든다.
-2. 역할별로 따로 만든다. 예: `team-ro`(Read content만), `team-rw`(Read·Insert·Update content).
-3. 쓰게 할 페이지에서 `…` → Connections → 통합을 추가한다. 필요한 페이지만 연결한다.
+Notion 화면에서는 통합(integration)을 **connection**이라고 부른다. 만들려면 **워크스페이스 소유자**여야 한다.
+
+1. [개발자 포털](https://app.notion.com/developers/connections) → **Developer connections** 탭 → **New connection**. 이름을 정하고 Authentication method는 **API token**을 고른 뒤 **Create connection**.
+2. **Configuration** 탭에서 capability를 정한다. 읽기용은 **Read content만** 켠다. 쓰기용은 Read·Insert·Update content를 켠다. 같은 탭에서 **API token**을 확인한다(채팅·저장소에 붙여 넣지 말고 `setup`의 숨김 입력에만 넣는다).
+3. 역할별로 따로 만든다. 예: `team-ro`, `team-rw`.
+4. 접근할 페이지에서 `•••` → **Connections** → **+ Add connection**으로 추가한다. 하위 페이지에도 적용된다. 필요한 페이지만 연결한다.
+
+개인 액세스 토큰(PAT)은 만든 사람 권한으로 동작하며 notion-gate는 받지 않는다.
 
 ## 5. setup
 
@@ -84,7 +95,7 @@ notion-gate setup team-rw --max write --cap read_write  # 상한이 read보다 �
 }
 ```
 
-- 감지 순서: `CLAUDE_PROJECT_DIR` → MCP roots 첫 항목 → 작업 디렉터리. 거기서 위로 올라가며 **처음 찾은 파일 하나만** 쓴다. `.git`이 있는 디렉터리, 홈, 루트에서 멈춘다(홈·루트의 파일은 읽지 않는다).
+- 감지 순서: `CLAUDE_PROJECT_DIR`(Claude Code가 stdio MCP 서버에 넘긴다) → MCP roots 첫 항목 → 작업 디렉터리. 거기서 위로 올라가며 **처음 찾은 파일 하나만** 쓴다. `.git`이 있는 디렉터리, 홈, 루트에서 멈춘다(홈·루트의 파일은 읽지 않는다).
 - 파일이 없으면 모든 별칭이 `read`, 기본 별칭 없음(도구마다 `workspace` 인자 필요).
 - `read`보다 큰 권한은 **사람이 승인해야** 생긴다: `notion-gate approve`(TTY 필요). 파일 내용이 바뀌면(SHA-256) 다시 승인할 때까지 `read`로 강등된다.
 - `write_parents`: 쓰기를 허용할 **바로 위 부모** ID 목록. 생성은 부모 ID, 수정·휴지통·덧붙이기는 대상 페이지의 부모(또는 대상 자신)를 본다. **조상 재귀 검사는 하지 않는다**: 목록에 넣은 페이지의 손자 페이지는 거부된다. 거기에 쓰려면 그 바로 위 부모를 목록에 직접 넣는다. 없으면 토큰이 닿는 모든 페이지.
@@ -98,7 +109,7 @@ notion-gate install-mcp            # 현재 OS용 명령을 출력만 한다
 notion-gate install-mcp --os windows --version 0.1.0
 ```
 
-출력된 `claude mcp add --scope user …` 명령을 직접 실행한다. notion-gate는 Claude Code 설정을 건드리지 않는다.
+기본 형태는 `claude mcp add --scope user notion-gate -- notion-gate`다. 출력된 명령을 직접 실행한다. notion-gate는 Claude Code 설정을 건드리지 않는다.
 윈도우에서 `cmd /c` 래퍼가 필요한지는 확인하지 못했다([docs/spike.md](docs/spike.md) ⑨).
 
 ## 8. 도구와 권한 매트릭스
@@ -110,7 +121,7 @@ notion-gate install-mcp --os windows --version 0.1.0
 | `whoami` | 별칭·권한·감지 근거 표(네트워크 없음) | 없음 | readOnly |
 | `search` | 제목 검색. 제목·ID·URL·부모만 | read | readOnly |
 | `fetch_page` | 속성 + 공식 `/markdown` 본문, 신뢰하지 않는 데이터 구분자로 감쌈, `next_cursor` | read | readOnly |
-| `query_data_source` | data source 필터·정렬 조회. database ID면 data source가 하나일 때 자동 선택 | read | readOnly |
+| `query_data_source` | data source 필터·정렬 조회. 첫 페이지에 속성 구조(이름·타입·선택지)를 함께 돌려주고, 필터가 거부되면 오류에 실제 속성을 붙인다. database ID면 data source가 하나일 때 자동 선택 | read | readOnly |
 | `create_page` | 페이지·data source 아래 생성(write_parents 검사) | write | destructive: false |
 | `append` | 블록 덧붙이기. 100블록 단위 순차 전송, 2,000자 분할 | write | destructive: false |
 | `update_page` | 속성만 수정(`in_trash` 거부). 이전 값은 감사 로그에 | write | destructive: true |

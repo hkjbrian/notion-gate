@@ -168,6 +168,17 @@ describe('install-mcp output (snapshots per OS)', () => {
     expect(installCommands('windows', '1.2.3')).toContain('cmd /c npx -y notion-gate@1.2.3');
     expect(installCommands('linux', '1.2.3')).not.toContain('cmd /c');
   });
+  it.each(['mac', 'linux', 'windows'] as const)('%s: installs the pinned version from npm as the main path', (os) => {
+    const active = installCommands(os, '1.2.3').split('\n').filter((l) => l && !l.startsWith('#'));
+    expect(active[0]).toBe('npm install -g notion-gate@1.2.3');
+    expect(active[1]).toBe(`claude mcp add --scope user notion-gate -- ${os === 'windows' ? 'cmd /c ' : ''}notion-gate`);
+    expect(active).toHaveLength(2);
+  });
+  it('never offers an unpinned package name', () => {
+    for (const os of ['mac', 'linux', 'windows'] as const) {
+      expect(installCommands(os, '1.2.3')).not.toMatch(/(npm install -g|npx -y) notion-gate(?!@)\b(?!`)/);
+    }
+  });
   it('only prints, via runCli', async () => {
     const i = io();
     expect(await runCli(['install-mcp', '--os', 'linux'], i, { NOTION_GATE_CONFIG_DIR: tmpDir(), NOTION_GATE_STATE_DIR: tmpDir() })).toBe(0);
