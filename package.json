@@ -1,0 +1,43 @@
+{
+  "name": "notion-gate",
+  "version": "0.1.0",
+  "description": "Local stdio MCP server that gives Claude Code per-project, per-workspace, permission-capped access to Notion via internal integration tokens.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "notion-gate": "dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "SECURITY.md",
+    "LICENSE",
+    ".notion-gate.example.json"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "keywords": [
+    "mcp",
+    "notion",
+    "claude",
+    "model-context-protocol"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@napi-rs/keyring": "^2.1.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^7.0.2",
+    "undici": "^8.14.0",
+    "vitest": "^5.1.2"
+  }
+}

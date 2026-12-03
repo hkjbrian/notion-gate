@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "default": "team",
+  "workspaces": {
+    "team": {
+      "workspace_id": "00000000-0000-0000-0000-000000000000",
+      "permission": "write",
+      "write_parents": ["00000000-0000-0000-0000-000000000001"]
+    },
+    "personal": {
+      "workspace_id": "00000000-0000-0000-0000-000000000002",
+      "permission": "read"
+    }
+  }
+}

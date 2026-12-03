@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+# 로컬 비밀·상태 파일이 실수로 저장소에 들어오지 않게
+secrets.json
+audit.jsonl
+.env
+.env.*
