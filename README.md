@@ -2,26 +2,59 @@
 
 Claude Code(또는 다른 MCP 클라이언트)가 **프로젝트 폴더마다 정해진 Notion 워크스페이스에, 정해진 권한까지만** 접근하게 하는 로컬 stdio MCP 서버.
 
-> 상태: v0.2.0. 읽기 도구(`search`·`fetch_page`·`query_data_source`)는 macOS에서 실제 Notion API로 확인했다. **`init`의 대화형 전체 흐름, 쓰기 도구, 윈도우·리눅스 실환경은 목 서버·CI 테스트만 거쳤다.** 남은 항목은 [수동 검증 체크리스트](docs/manual-checklist.md).
+> 상태: v0.2.0, [npm](https://www.npmjs.com/package/notion-gate)에 게시(2026-12-04). CI는 Linux·macOS·Windows에서 통과한다. 실제 Notion API로는 macOS에서 읽기 도구(`search`·`fetch_page`·`query_data_source`)와 설정이 끝난 프로젝트의 `init` 재실행, Claude Code 세션 안의 `whoami`를 확인했다. **실제 토큰으로 처음부터 하는 `init`, 쓰기 도구, 윈도우·리눅스 실환경은 확인하지 않았다**(목 서버·CI 테스트만). 남은 항목은 [수동 검증 체크리스트](docs/manual-checklist.md).
 > Notion Labs와 관계없는 비공식 프로젝트다.
+
+## 한눈에 보기
+
+| 기능 | 내용 |
+|---|---|
+| 폴더별 워크스페이스 | 프로젝트의 `.notion-gate.json`에 따라 Claude Code가 쓸 워크스페이스가 정해진다. 파일에는 비밀이 없어 커밋해서 팀이 공유한다 |
+| 권한 상한 | `read` → `write` → `trash`. 사용자 상한·프로젝트 요청·토큰 능력 중 가장 낮은 값이 적용된다 |
+| 사람 승인 | 프로젝트 파일이 `read`보다 큰 권한을 요청하면 사람이 터미널에서 `approve`해야 한다. 파일이 바뀌면 다시 승인해야 한다 |
+| 토큰 보관 | OS 키링. 설정·프로젝트 파일에는 들어가지 않는다 |
+| 도구 8개 | 확인 1개, 읽기 3개, 쓰기 3개, 휴지통 이동 1개. 영구 삭제는 없다 |
+| 감사 로그 | `whoami`를 뺀 도구 호출을 로컬에 기록하고, 변조를 탐지할 수 있다 |
 
 ## 빠른 시작
 
-Node.js 20 이상. 노션에서 먼저 [connection을 만들고 읽게 할 페이지에 연결](#4-통합-만들기와-페이지-연결)한 뒤, 프로젝트 폴더의 터미널에서 실행한다.
+준비: Node.js 20 이상, 그리고 읽게 할 워크스페이스의 **읽기 전용 connection 토큰**([만드는 법과 페이지 연결](#4-통합-만들기와-페이지-연결)).
+
+프로젝트 폴더의 터미널에서 실행한다.
 
 ```sh
 npx -y notion-gate@0.2.0 init
 ```
 
-`init`은 차례로 다음을 한다.
+| 상황 | `init`이 하는 일 |
+|---|---|
+| 프로젝트에 `.notion-gate.json`이 **있다**(팀에 합류) | 파일의 기본 별칭을 설정한다(다른 별칭은 `y/N`으로 묻는다). 토큰의 워크스페이스가 파일과 다르면 저장하지 않는다 |
+| **없다**(처음 도입) | 별칭을 묻고, 읽기 전용 프로젝트 파일을 만들지 묻는다. 만든 파일은 커밋해 팀과 공유한다 |
 
-1. `.notion-gate.json`이 있으면 그 파일의 기본 별칭을 설정한다(다른 별칭은 `y/N`으로 묻는다). 없으면 별칭을 묻는다.
-2. 토큰을 숨김 입력으로 받아 확인하고 **읽기 전용 상한**으로 OS 키링에 저장한다. 프로젝트 파일과 워크스페이스가 다르면 저장하지 않는다.
-3. 읽을 수 있는 페이지가 있는지 확인한다.
-4. 프로젝트 파일이 없었으면 읽기 전용 파일을 만들지 묻는다(커밋하면 팀원은 같은 설정을 쓴다).
-5. Claude Code 등록 명령을 보여 주고 `y`일 때만 실행한다. `claude` 명령이 없으면 출력만 한다.
+두 경우 모두 토큰을 숨김 입력으로 받아 확인하고 **읽기 전용 상한**으로 키링에 저장한 뒤, 읽을 수 있는 페이지가 있는지 확인한다. Claude Code 등록은 명령을 보여 주고 `y`일 때만 한다(이미 등록돼 있으면 건드리지 않고, `claude` 명령이 없으면 출력만 한다). 이미 설정한 별칭은 토큰을 다시 묻지 않으므로 여러 번 실행해도 된다.
 
-끝나면 그 폴더에서 Claude Code 새 세션을 열고 `notion-gate whoami`를 요청해 확인한다. 쓰기 권한은 `init`이 주지 않는다([setup](#5-setup)과 [approve](#6-사용자-설정-프로젝트-notion-gatejson-approve)).
+끝나면 그 폴더에서 Claude Code **새 세션**을 연다.
+
+## 평소 사용
+
+터미널 명령은 필요 없다. Claude Code에 말로 요청하면 된다.
+
+- "notion-gate whoami 보여줘" — 지금 폴더에서 어느 워크스페이스에 어떤 권한이 있는지
+- "팀 노션에서 '회의록' 검색해줘"
+- "이 페이지 읽고 요약해줘: <Notion URL>"
+- "이 데이터베이스에서 상태가 '진행 중'인 항목 보여줘: <URL>"
+- (쓰기 권한이 있을 때) "이 페이지 아래에 오늘 회의록 페이지 만들어줘"
+
+### 쓰기 권한 켜기
+
+기본은 읽기 전용이다. 쓰려면 네 가지가 모두 필요하다.
+
+1. Notion에서 Read·Insert·Update content를 켠 connection을 만들고 대상 페이지에 연결한다.
+2. `npx -y notion-gate@0.2.0 setup team --max write --cap read_write` (그 토큰을 입력한다)
+3. 프로젝트의 `.notion-gate.json`에서 `permission`을 `write`로 바꾼다. 쓸 위치를 좁히려면 [`write_parents`](#6-사용자-설정-프로젝트-notion-gatejson-approve)를 넣는다.
+4. `npx -y notion-gate@0.2.0 approve`를 실행한다. 승인은 사람·PC마다 따로 한다.
+
+> 이 문서와 프로그램 안내의 `notion-gate <명령>`은 전역 설치했을 때의 형태다. 설치 없이 `npx`로 시작했다면 `npx -y notion-gate@0.2.0 <명령>`으로 실행한다.
 
 ## 목차
 
@@ -45,11 +78,13 @@ npx -y notion-gate@0.2.0 init
 - 프로젝트 폴더의 `.notion-gate.json`으로 "이 폴더에서는 어느 워크스페이스를 어떤 권한까지" 쓰는지 정한다. 사용자 설정의 상한을 **좁히기만** 할 수 있다.
 - 도구는 8개뿐이다. 영구 삭제·블록 삭제·본문 교체 도구는 없다.
 
-공식 호스팅 Notion MCP(OAuth)는 연결 하나가 워크스페이스 하나이고, 팀이 계정 하나를 공유하면 "누가 어디에 어떤 권한으로" 붙었는지 나누기 어렵다. 호스팅 MCP 여러 개를 프록시하는 방식(예: `multi-workspace-for-notion`)도 있지만, notion-gate는 반대로 **권한을 좁히는 것**이 목적이라 토큰 capability와 프로젝트 정책을 직접 다룬다.
+공식 호스팅 Notion MCP는 OAuth 로그인만으로 쓸 수 있어 설정이 훨씬 간단하다. 워크스페이스를 둘 이상 쓰려고 서버를 이름만 바꿔 한 번 더 등록하는 방법도 직접 써 봤다(공식 문서에서 안내하는 기능인지는 확인하지 못했다). 여러 워크스페이스를 다루는 다른 도구(예: `multi-workspace-for-notion`)도 있다. notion-gate의 목적은 연결 수를 늘리는 것이 아니라 **폴더마다 워크스페이스를 정하고 권한을 좁히는 것**이라, 토큰 capability와 프로젝트 정책을 직접 다룬다.
 
 ## 2. 위협 모델
 
 **gate는 보안 경계가 아니라 사고 방지 장치다.** 진짜 경계는 Notion 토큰의 capability와 통합에 연결한 페이지 범위다. 기본은 읽기 전용 토큰을 쓴다. 자세한 내용은 [SECURITY.md](SECURITY.md).
+
+**notion-gate의 제한은 notion-gate를 거치는 접근에만 적용된다.** 같은 Claude Code 세션에 다른 Notion 연결(공식 MCP, claude.ai 커넥터 등)이 있으면 그 경로는 막지 않는다.
 
 실효 권한 = `min(사용자 상한, 프로젝트 요청, 선언한 토큰 능력)`. `trash`는 상한과 요청이 둘 다 `trash`일 때만 생긴다.
 
@@ -96,6 +131,7 @@ notion-gate setup team-rw --max write --cap read_write  # 상한이 read보다 �
 
 `/users/me`로 토큰을 확인하고 workspace_id·이름을 보여 준 뒤 OS 키링에 저장한다. 내부 통합(owner = workspace) 토큰만 받는다.
 `--cap`은 사용자가 **선언**하는 값이다. API로 토큰 capability를 확인할 방법이 없어서다.
+같은 별칭에 `setup`을 다시 실행하면 토큰·상한·능력을 이번 값으로 덮어쓴다(`--max`·`--cap`을 생략하면 `read`). 폐기된 토큰을 바꿀 때도 이 명령을 쓴다.
 
 ## 6. 사용자 설정, 프로젝트 `.notion-gate.json`, approve
 
@@ -131,6 +167,22 @@ notion-gate install-mcp --os windows --version 0.2.0
 `init`이 등록하는 명령은 실행 방식에 따라 다르다. `npx`로 실행했으면 버전을 고정한 `npx -y notion-gate@<버전>`(윈도우는 `cmd /c`를 앞에 붙임), 전역 설치나 소스 빌드면 `<node 경로> <dist/bin.js 경로>`(Homebrew의 node는 업그레이드해도 남는 `opt` 링크 경로를 쓴다).
 윈도우에서 `cmd /c` 래퍼가 필요한지는 확인하지 못했다([docs/spike.md](docs/spike.md) ⑨).
 
+### 업데이트와 제거
+
+`npx`로 등록했다면 버전이 고정돼 있으므로, 새 버전은 등록을 다시 해야 적용된다(`<버전>`을 바꿔 넣는다).
+
+```sh
+claude mcp remove notion-gate -s user
+claude mcp add --scope user notion-gate -- npx -y notion-gate@<버전>
+```
+
+완전히 지우는 명령은 아직 없다. 직접 지울 것은 네 가지다.
+
+1. Claude Code 등록: `claude mcp remove notion-gate -s user`
+2. 사용자 설정 `config.json`의 해당 별칭 항목([위치](#6-사용자-설정-프로젝트-notion-gatejson-approve))
+3. OS 키링 항목: 서비스 이름 `notion-gate`, 계정 이름은 별칭(파일 폴백을 썼다면 같은 폴더의 `secrets.json`)
+4. 더 쓰지 않는 connection은 Notion 개발자 포털에서 삭제
+
 ## 8. 도구와 권한 매트릭스
 
 모든 도구는 `workspace` 인자(생략 시 프로젝트 기본 별칭)를 받는다.
@@ -146,7 +198,7 @@ notion-gate install-mcp --os windows --version 0.2.0
 | `update_page` | 속성만 수정(`in_trash` 거부). 이전 값은 감사 로그에 | write | destructive: true |
 | `trash_page` | `confirm_title`이 현재 제목과 같을 때만 휴지통으로(복원 가능) | trash | destructive: true |
 
-오류는 `isError: true`와 `CODE: 메시지` 형식이다. 예: `PERMISSION_DENIED`, `UNAPPROVED_PROJECT`, `UNKNOWN_WORKSPACE`, `NO_DEFAULT_WORKSPACE`, `WORKSPACE_MISMATCH`, `PARENT_NOT_ALLOWED`, `TOKEN_MISSING`, `RATE_LIMITED`, `WRITE_UNCERTAIN`, `NOTION_<status>_<code>`.
+오류는 `isError: true`와 `CODE: 메시지` 형식이다. 예: `PERMISSION_DENIED`, `UNAPPROVED_PROJECT`, `UNKNOWN_WORKSPACE`, `NO_DEFAULT_WORKSPACE`, `WORKSPACE_MISMATCH`, `PARENT_NOT_ALLOWED`, `TOKEN_MISSING`, `RATE_LIMITED`, `WRITE_UNCERTAIN`, `NOTION_<status>_<code>`, `POLICY_INVALID`, `WORKSPACE_INACTIVE`, `TITLE_MISMATCH`.
 
 속도·재시도: 별칭마다 약 3 rps 큐. GET·search·query만 재시도(429/529/5xx, `Retry-After` 준수). **쓰기는 자동 재시도하지 않는다** — 네트워크 오류나 5xx로 끝나면 `WRITE_UNCERTAIN`을 돌려주니 대상을 다시 읽어 확인한다.
 
@@ -193,6 +245,9 @@ team (기본)  …             Team A          workspace  write  write  read*  r
 - **리눅스 키링 오류**(D-Bus/Secret Service 없음): gnome-keyring 등을 켜거나, 환경변수 `NOTION_GATE_TOKEN_<ALIAS>`(별칭 대문자, `-`는 `_`: `my-team` → `NOTION_GATE_TOKEN_MY_TEAM`)를 쓰거나, `config.json`에 `"allow_file_secrets": true`를 켜고 다시 setup.
 - **429**: 읽기는 자동으로 기다렸다 재시도한다. 쓰기는 `RATE_LIMITED`로 끝나니 잠시 뒤 다시 한다.
 - **`UNAPPROVED_PROJECT`**: 터미널에서 `notion-gate approve`.
+- **`WORKSPACE_INACTIVE`**: 프로젝트 파일의 별칭이 내 설정에 없다. 그 폴더에서 `init`을 실행하거나 `notion-gate setup <별칭>`.
+- **페이지가 안 보인다**: 그 페이지(또는 상위 페이지)에 connection을 추가했는지 확인한다(`•••` → Connections).
+- **`npx`에서 `notion-gate: command not found`**: 이 저장소(`package.json`의 이름이 `notion-gate`) 안에서 실행한 경우다. 다른 폴더에서 실행한다.
 - **`TOKEN_MISSING`**: `notion-gate setup <별칭>`. 로그는 stderr에 나오며 `NOTION_GATE_LOG_LEVEL=debug`로 자세히 볼 수 있다.
 - 키링을 아예 쓰지 않으려면 `NOTION_GATE_DISABLE_KEYRING=1`.
 
