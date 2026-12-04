@@ -189,6 +189,19 @@ describe('install-mcp output (snapshots per OS)', () => {
   });
 });
 
+describe('runCli init', () => {
+  it('refuses without a TTY', async () => {
+    const i = io({ tty: false });
+    expect(await runCli(['init'], i, { NOTION_GATE_CONFIG_DIR: tmpDir(), NOTION_GATE_STATE_DIR: tmpDir(), NOTION_GATE_DISABLE_KEYRING: '1' })).toBe(2);
+    expect(i.err_.join()).toContain('init은 터미널');
+  });
+  it('is listed in the help', async () => {
+    const i = io();
+    await runCli(['--help'], i, { NOTION_GATE_CONFIG_DIR: tmpDir() });
+    expect(i.out_.join()).toContain('notion-gate init');
+  });
+});
+
 describe('runCli whoami', () => {
   it('json output with injected dirs', async () => {
     const cfg = tmpDir();
